@@ -47,10 +47,51 @@
   }
   const history = (list, openFirst) => list.map((k, i) => `<details class="kt-past" ${openFirst && i === 0 ? "open" : ""}><summary>${md(k.day)}${i === 0 ? "（前回）" : ""}</summary>${card(k)}</details>`).join("");
 
+  // ---------- お名前の一部（苗字だけ など）から、カルテのある方の候補を出す（2026-12-10 店主の希望） ----------
+  // 勝手には結びつけない（同じ苗字の別の方がいるため）。店主が候補を押したときだけ、その方として扱う
+  const normName = (s) => String(s || "").normalize("NFKC").replace(/\s/g, "").replace(/(様|さま|さん)$/, "").toLowerCase();
+  const normTel = (s) => String(s || "").normalize("NFKC").replace(/\D/g, "");
+  function people(list, name, tel) {
+    const n = normName(name), t = normTel(tel), out = [];
+    list.forEach((k) => {
+      const kn = normName(k.name), kt = normTel(k.tel);
+      if (!n || kn === n || kn.indexOf(n) < 0 || (t && kt && t !== kt)) return; // お名前が丸ごと同じ方は、いつもの「これまでのカルテ」に出る
+      const g = out.find((x) => normName(x.name) === kn && (!kt || !normTel(x.tel) || normTel(x.tel) === kt));
+      if (g) { g.count++; g.tel = g.tel || k.tel; } else out.push({ name: k.name, tel: k.tel, day: k.day, count: 1 }); // 新しい順に届くので最初が前回
+    });
+    return out;
+  }
+  async function candidates(name, tel) {
+    if (!normName(name)) return [];
+    return people((await A.api("karteList", { q: name })).list, name, tel);
+  }
+  const candHtml = (list) => list.length ? `<span class="lbl">もしかして（押すとその方になります）</span>${list.map((p, i) => `<button type="button" class="kt-who" data-i="${i}"><b>${A.esc(p.name)} 様</b>
+    <small>前回 ${md(p.day)}・カルテ${p.count}件${normTel(p.tel) ? `・電話の下4けた ${normTel(p.tel).slice(-4)}` : ""}</small></button>`).join("")}` : "";
+  // host に候補を出す。input に入れている途中でも出し直す。o: {tel(), pick(候補), now: 開いたときにも探す}
+  function suggest(host, input, o) {
+    let seq = 0, timer = 0, list = [];
+    const clear = () => { clearTimeout(timer); seq++; list = []; host.innerHTML = ""; };
+    const run = async () => {
+      const my = ++seq;
+      if (!A || !A.hasKarte()) return;
+      let got = [];
+      try { got = await candidates(input.value, o.tel()); } catch (e) { /* 候補が出ないだけなので、入力は止めない */ }
+      if (my !== seq || !host.isConnected) return;
+      list = got; host.innerHTML = candHtml(list);
+    };
+    input.addEventListener("input", () => { clear(); timer = setTimeout(run, 500); });
+    host.addEventListener("click", (e) => {
+      const b = e.target.closest(".kt-who"), p = b && list[Number(b.dataset.i)];
+      if (!p) return;
+      clear(); input.value = p.name; o.pick(p);
+    });
+    if (o.now) run();
+  }
+
   // ---------- 入力欄（売上の画面の中） ----------
   // ctx: {resId, saleId, tel, day(), name()}。返り値の save(saleId) を、売上の保存のあとに呼ぶ
   function form(host, ctx) {
-    const dkey = ctx.resId || ctx.saleId || "new";
+    const dkey = ctx.resId || ctx.saleId || "new", baseTel = ctx.tel || "";
     let cur = null, past = [], pins = [], ready = false, failed = false, seq = 0;
     const key = () => host.querySelector(".kt-figs-in");
     const val = () => ({ treat: $("ktTreat").value.trim(), talk: $("ktTalk").value.trim(), next: $("ktNext").value.trim(), pins });
@@ -73,6 +114,11 @@
       draw();
     }
     const setPast = (list) => { const today = ctx.day(); past = list.filter((k) => !mine(k) && k.day <= today); };
+
+    let stale = false;
+    const reload = async () => {
+      try { const { list, my } = await loadPast(); if (my === seq && host.isConnected) { setPast(list); drawPast(); } } catch (e) { /* 過去の表示だけなので続ける */ }
+    };
 
     host.innerHTML = `<p class="note">カルテを読み込んでいます…</p>`;
     loadPast().then(({ list }) => {
@@ -107,6 +153,7 @@
       $("ktOld").onchange = draw;
       ["ktTreat", "ktTalk", "ktNext"].forEach((id) => { $(id).oninput = keep; });
       ready = true;
+      if (stale) reload(); // 読み込みの途中で候補を押した・お名前を直したとき
     }).catch((err) => {
       failed = true;
       if (host.isConnected) host.innerHTML = `<p class="err">カルテを読み込めませんでした（${A.esc(err.message)}）。売上だけ保存できます。カルテは開き直してください。</p>`;
@@ -115,9 +162,10 @@
     return {
       wait: () => !ready && !failed,
       // お名前を直したら、その方の過去のカルテを出し直す
-      async renamed() {
-        if (!ready) return;
-        try { const { list, my } = await loadPast(); if (my === seq && host.isConnected) { setPast(list); drawPast(); } } catch (e) { /* 過去の表示だけなので続ける */ }
+      // picked: 候補から選んだ方（電話も引き継ぐ）。手で書き直したときは、予約の電話に戻す
+      async renamed(picked) {
+        ctx.tel = baseTel || (picked && picked.tel) || "";
+        if (ready) await reload(); else stale = true;
       },
       check() { const v = ready ? val() : null; return v && (cur || sig(v) !== sig({})) && !ctx.name() ? "カルテを残すにはお名前を入れてください" : ""; },
       async save(saleId) {
@@ -135,11 +183,13 @@
   // ---------- 見る画面 ----------
   async function openCustomer(c) {
     try {
-      const { list } = await A.api("karteList", { name: c.name, tel: c.tel || "", resId: c.resId || "" });
+      const [{ list }, cand] = await Promise.all([A.api("karteList", { name: c.name, tel: c.tel || "", resId: c.resId || "" }), candidates(c.name, c.tel).catch(() => [])]);
       A.openSheet(`<h3>${A.esc(c.name)} 様のカルテ</h3>
-        ${list.length ? history(list, true) : `<div class="empty">まだカルテがありません</div>`}
+        ${list.length ? history(list, true) : cand.length ? "" : `<div class="empty">まだカルテがありません</div>`}
+        <div class="kt-cand" id="ktCand">${candHtml(cand)}</div>
         <button class="btn btn-ghost" id="ktClose" type="button">閉じる</button>
-        <p class="note">同じお名前で、電話番号が違わない方の記録を出しています。書き方が違うと別の方になります。</p>`);
+        <p class="note">同じお名前で、電話番号が違わない方の記録を出しています。お名前の一部が同じ方は「もしかして」に出ます。</p>`);
+      $("ktCand").onclick = (e) => { const b = e.target.closest(".kt-who"); if (b) openCustomer(cand[Number(b.dataset.i)]); };
       $("ktClose").onclick = A.closeSheet;
     } catch (err) { A.toast(err.message); }
   }
@@ -174,6 +224,6 @@
       $("ktSearch").addEventListener("submit", (e) => { e.preventDefault(); showList(); });
       $("ktList").addEventListener("click", (e) => { const r = e.target.closest(".row"); if (r) openOne(shown[Number(r.dataset.i)]); });
     },
-    form, openCustomer, showList,
+    form, openCustomer, showList, suggest,
   };
 })();

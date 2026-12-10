@@ -84,6 +84,7 @@
         <div class="field"><label for="kMin">コース</label><select id="kMin"><option value="">なし・その他</option>${C.COURSES.map((c) => `<option value="${c.minutes}" ${c.minutes === Number(it.minutes) ? "selected" : ""}>${c.label}</option>`).join("")}</select></div>
       </div>
       <div class="field"><label for="kName">お名前</label><input type="text" id="kName" value="${A.esc(it.name)}"></div>
+      <div class="kt-cand" id="kCand"></div>
       <div class="two">
         <div class="field"><label for="kAmt">受け取った金額（円）</label><input type="number" inputmode="numeric" id="kAmt" value="${A.esc(it.amount)}"></div>
         <div class="field"><label for="kPay">支払方法</label><select id="kPay">${opt(SALE_METHODS, it.method)}</select></div>
@@ -99,7 +100,10 @@
     const res = r || (it.resId ? A.resOf(it.resId) : null);
     const karte = A.hasKarte() ? LM.karte.form($("kKarteForm"), { resId: it.resId || "", saleId: s ? s.id : "", tel: res ? res.tel : "",
       day: () => $("kDay").value, name: () => $("kName").value.trim() }) : null;
-    if (karte) $("kName").onchange = () => karte.renamed();
+    if (karte) {
+      $("kName").onchange = () => karte.renamed();
+      LM.karte.suggest($("kCand"), $("kName"), { now: true, tel: () => (res ? res.tel : ""), pick: (p) => karte.renamed(p) });
+    }
     let savedId = s ? s.id : ""; // 売上だけ入ってカルテで止まったとき、もう一度押しても売上が二重にならないように
     $("kSave").onclick = async () => {
       const btn = $("kSave");

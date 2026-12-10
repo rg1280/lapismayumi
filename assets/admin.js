@@ -13,7 +13,7 @@
   let hasBook = false, hasKarte = false;
 
   // 店主の端末で新しい版が動いているかを確かめるための表示（直したら上げる）
-  if ($("ver")) $("ver").textContent = "画面の版：11/25-1";
+  if ($("ver")) $("ver").textContent = "画面の版：12/10-1";
   if (LM.isDemo) { $("demoBar").classList.remove("hidden"); $("resetDemo").classList.remove("hidden"); }
 
   // ---------- 共通 ----------
@@ -173,12 +173,18 @@
         <div class="field"><label for="${idp}Nm">お名前</label><input type="text" id="${idp}Nm" value="${esc(r.name)}"></div>
         <div class="field"><label for="${idp}Kn">ふりがな</label><input type="text" id="${idp}Kn" value="${esc(r.kana)}"></div>
       </div>
+      <div class="kt-cand" id="${idp}Cand"></div>
       <div class="two">
         <div class="field"><label for="${idp}Tel">電話</label><input type="tel" id="${idp}Tel" value="${esc(r.tel)}"></div>
         <div class="field"><label for="${idp}Ln">LINE名</label><input type="text" id="${idp}Ln" value="${esc(r.lineName)}"></div>
       </div>
       <div class="field"><label for="${idp}Pl">施術場所</label><textarea id="${idp}Pl" rows="3">${esc(r.place)}</textarea></div>
       <div class="field"><label for="${idp}Mm">メモ</label><textarea id="${idp}Mm">${esc(r.memo)}</textarea></div>`;
+  }
+  // お名前に苗字だけ入れても、カルテのある方の候補を出す。押すとフルネームと電話が入る
+  function nameHelp(idp) {
+    LM.karte.suggest($(idp + "Cand"), $(idp + "Nm"), { tel: () => $(idp + "Tel").value,
+      pick: (p) => { if (!$(idp + "Tel").value.trim()) $(idp + "Tel").value = p.tel || ""; } });
   }
   function readRes(r, idp) {
     const day = $(idp + "Day").value, tm = $(idp + "Tm").value;
@@ -221,6 +227,7 @@
   // 追加タブ
   function renderAddForm() {
     $("resForm").innerHTML = resFormHtml({ status: "確定", channel: "LINE" }, "a") + `<button class="btn btn-main" type="submit">予約を入れる</button>`;
+    nameHelp("a");
   }
   $("resForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -263,6 +270,7 @@
       <button class="btn btn-main" id="eSave" type="button">保存する</button>
       ${r.status !== "キャンセル" ? `<button class="btn btn-ghost" id="eCancel" type="button">キャンセルにする</button>` : ""}
       <button class="btn btn-ghost" id="eClose" type="button">閉じる</button>`);
+    nameHelp("e");
     $("eSave").onclick = async () => { if (await save(readRes(r, "e"))) { closeSheet(); toast("保存しました"); } };
     if ($("eCancel")) $("eCancel").onclick = () => cancelRes(r);
     $("eClose").onclick = closeSheet;

@@ -80,4 +80,7 @@ details.card summary { cursor: pointer; font-weight: 600; }
 .kt-past summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .kt-card { margin: 8px 0 14px; } .kt-card dl { margin: 0 0 8px; }
 .kt-card dt { font-size: 12px; color: var(--sub); } .kt-card dd { margin: 0 0 8px; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kt-cand:not(:empty) { margin: 0 0 16px; } /* お名前の一部から出す候補 */
+.kt-who { display: block; width: 100%; text-align: left; border: 1.5px solid var(--indigo); background: #fff; color: inherit; border-radius: 12px; padding: 10px 12px; margin-top: 6px; font: inherit; cursor: pointer; }
+.kt-who b { display: block; font-size: 15px; } .kt-who small { color: var(--sub); font-size: 12px; }
 .kt-search { display: flex; gap: 8px; margin-bottom: 12px; } .kt-search input { flex: 1; min-width: 0; }
