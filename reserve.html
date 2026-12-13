@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/reserve.css">
+<link rel="stylesheet" href="assets/reserve.css?v=20261213">
 </head>
 <body class="rsv">
 <!-- 夜空のヘッダー（1枚目は大きく、2・3枚目は細く） -->
@@ -59,7 +59,7 @@
       <span><svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12"><path d="M1.5 1.5 L10.5 10.5 M10.5 1.5 L1.5 10.5" stroke="#9590b6" stroke-width="1.5" stroke-linecap="round"/></svg>ご予約いただけません</span>
     </div>
     <p class="swipe-hint">左右にスライドしても週を切り替えられます</p>
-    <p class="hours-note">Webでのご予約は <b>10:00〜17:00</b> の開始となります。<br>それ以外のお時間をご希望の方は、<a id="hoursLine" href="#">公式LINE</a>から直接お問い合わせください。</p>
+    <p class="hours-note">営業時間は <b>10:00〜17:00</b>（開始時刻）です。それ以外のお時間をご希望の方は、<a id="hoursLine" href="#">公式LINE</a>から直接お問い合わせください。</p>
     <button class="wish-card" id="wishBtn" type="button">
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="#2f2fb5" stroke-width="1.6"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="#2f2fb5" stroke-width="1.6" stroke-linecap="round"/></svg>
       <span class="tx"><b>1か月より先のご希望はこちら</b><small>ご希望の日時をご記入いただけます</small></span>
@@ -77,12 +77,21 @@
         <p class="note">第2希望まであると調整しやすくなります。</p>
       </div>
 
+      <div class="remember hidden" id="memo">前回ご入力いただいた内容を入れてあります。変わったところだけ直してください。
+        <button type="button" id="forget">入力を消す（別の方が申し込むとき）</button></div>
+      <div class="field" id="fFirst">
+        <span class="lbl">ご利用は初めてですか？<span class="req">必須</span></span>
+        <div class="choice">
+          <label><input type="radio" name="first" value="はい">はい（初めて）</label>
+          <label><input type="radio" name="first" value="いいえ">いいえ（2回目以降）</label>
+        </div>
+      </div>
       <div class="field" id="fName">
         <label for="name">お名前<span class="req">必須</span></label>
         <input type="text" id="name" autocomplete="name" placeholder="例）山田 花子">
       </div>
       <div class="field" id="fKana">
-        <label for="kana">ふりがな<span class="req">必須</span></label>
+        <label for="kana">ふりがな<span class="req r1">必須</span><span class="opt r2">任意</span></label>
         <input type="text" id="kana" placeholder="例）やまだ はなこ">
       </div>
       <div class="field" id="fTel">
@@ -90,12 +99,12 @@
         <input type="tel" id="tel" autocomplete="tel" inputmode="tel" placeholder="例）090-1234-5678">
       </div>
       <div class="field" id="fLine">
-        <label for="lineName">LINEのお名前（表示名）<span class="req">必須</span></label>
+        <label for="lineName">LINEのお名前（表示名）<span class="req r1">必須</span><span class="opt r2">任意</span></label>
         <input type="text" id="lineName" placeholder="LINEで表示されているお名前">
         <p class="note">予約確定のご連絡を公式LINEからお送りするために使います</p>
       </div>
       <div class="field" id="fSource">
-        <label for="source">何を見てお知りになりましたか？<span class="req">必須</span></label>
+        <label for="source">何を見てお知りになりましたか？<span class="req r1">必須</span><span class="opt r2">任意</span></label>
         <select id="source">
           <option value="">選んでください</option>
           <option>TikTok</option><option>YouTube</option><option>Instagram</option>
@@ -104,20 +113,13 @@
         <input type="text" id="sourceOther" class="hidden" placeholder="差し支えなければ具体的に" style="margin-top:8px">
       </div>
       <div class="field" id="fArea">
-        <label for="area">お住まい<span class="req">必須</span></label>
+        <label for="area">お住まい<span class="req r1">必須</span><span class="opt r2">任意</span></label>
         <input type="text" id="area" placeholder="例）愛知県大府市">
         <p class="note">○県○市○区 までで大丈夫です</p>
       </div>
       <div class="field" id="fConcern">
         <label for="concern">1番気になる箇所・気になること<span class="opt">任意</span></label>
         <textarea id="concern" placeholder="例）肩まわりが張っている、全身をゆっくりほぐしたい など"></textarea>
-      </div>
-      <div class="field" id="fFirst">
-        <span class="lbl">ご利用は初めてですか？<span class="req">必須</span></span>
-        <div class="choice">
-          <label><input type="radio" name="first" value="はい">はい（初めて）</label>
-          <label><input type="radio" name="first" value="いいえ">いいえ</label>
-        </div>
       </div>
       <div class="field hidden" id="fPhoto">
         <span class="lbl">撮影へのご協力<span class="req">必須</span></span>
@@ -136,6 +138,7 @@
       <div class="field" id="fAgree">
         <label class="agree"><input type="checkbox" id="agree">上記のご注意を確認しました</label>
       </div>
+      <label class="agree keep"><input type="checkbox" id="keep" checked>次回のために、お名前などをこの端末に残す</label>
 
       <button class="btn btn-main" id="submitBtn" type="submit"><span id="submitTx">次へ（最後に公式LINEへ送信します）</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z" fill="#fff"/></svg></button>
       <button class="btn btn-ghost" id="backBtn" type="button">日時を選び直す</button>
@@ -180,6 +183,6 @@
 <script src="assets/config.js?v=20261102"></script>
 <script src="assets/slots.js?v=20261121"></script>
 <script src="assets/api.js?v=20261121"></script>
-<script src="assets/reserve.js"></script>
+<script src="assets/reserve.js?v=20261213"></script>
 </body>
 </html>

@@ -104,6 +104,15 @@ body.rsv { background: var(--bg); }
 .rsv .btn-ghost { height: 50px; padding: 0; border-radius: 25px; border: 1px solid #cfcae6; color: var(--deep); font-weight: 500; font-size: 14px; display: flex; align-items: center; justify-content: center; }
 .rsv .btn-line { height: 52px; padding: 0; border-radius: 26px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
 .rsv .err { color: var(--sun); }
+/* 2回目以降：前回の入力を入れたときのお知らせ（2026-12-13） */
+.rsv .remember { margin: 0 0 18px; padding: 12px 14px; border-radius: 14px; background: var(--bg); font-size: 13px; line-height: 1.7; color: var(--deep); }
+.rsv .remember button { display: block; margin-top: 4px; background: none; border: 0; border-bottom: 1px solid currentColor; padding: 4px 0; font-size: 12px; color: var(--sub); cursor: pointer; }
+.rsv .keep { display: flex; gap: 8px; font-size: 13px; color: var(--sub); margin: -8px 0 16px; }
+.rsv .keep input { width: 20px; height: 20px; }
+/* 2回目以降は お名前・電話・ご注意 だけ必須（ほかは「任意」の札に替える） */
+.rsv .r2 { display: none; }
+.rsv form.repeat .r1 { display: none; }
+.rsv form.repeat .r2 { display: inline-block; }
 .rsv .field.bad input, .rsv .field.bad select, .rsv .field.bad textarea { border-color: var(--sun); }
 
 /* 最後：LINEで送信（「完了した」と思われないよう、まだ途中であることを先に見せる） */

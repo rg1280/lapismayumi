@@ -197,15 +197,59 @@
     $("summary").innerHTML = summaryHtml() + `<button type="button" id="chg">メニュー・日時を変更する</button>`;
     $("chg").onclick = backToPick;
     $("fWish").classList.toggle("hidden", !state.wishMode);
+    fillSaved();
     showPage(1);
   }
+
+  // ---------- 2回目以降：前回の入力をこの端末に覚えておき、自動で入れる（2026-12-13 店主の希望） ----------
+  // 残すのはこの端末の中だけ（どこにも送らない）。撮影協力・気になる箇所・ご注意の確認は毎回入れてもらう
+  const SAVE_KEY = "lm_guest_v1";
+  const SAVE_IDS = ["name", "kana", "tel", "lineName", "source", "sourceOther", "area"];
+  function loadSaved() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return v && v.name ? v : null; } catch (e) { return null; } }
+  let filled = false;
+  function fillSaved() {
+    if (filled) return;
+    filled = true;
+    const v = loadSaved();
+    if (!v) return;
+    SAVE_IDS.forEach((id) => { if (v[id] && !$(id).value) $(id).value = v[id]; });
+    $("sourceOther").classList.toggle("hidden", $("source").value !== "その他");
+    const no = document.querySelector("input[name=first][value=いいえ]");
+    if (!radio("first")) no.checked = true;
+    syncFirst();
+    $("memo").classList.remove("hidden");
+  }
+  function saveGuest() {
+    try {
+      if (!$("keep").checked) { localStorage.removeItem(SAVE_KEY); return; }
+      const old = loadSaved() || {}, v = {};
+      // 2回目以降で空欄のまま送った項目は、前に覚えた内容を消さずに残す
+      SAVE_IDS.forEach((id) => { v[id] = $(id).value.trim() || old[id] || ""; });
+      localStorage.setItem(SAVE_KEY, JSON.stringify(v));
+    } catch (e) { /* 残せない端末でも申し込みはできる */ }
+  }
+  $("forget").onclick = () => {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 消せなくても画面は空にする */ }
+    SAVE_IDS.forEach((id) => { $(id).value = ""; });
+    $("sourceOther").classList.add("hidden");
+    document.querySelectorAll("input[name=first]").forEach((r) => { r.checked = false; });
+    syncFirst();
+    $("memo").classList.add("hidden");
+    $("name").focus();
+  };
   function backToPick() { showPage(0); loadAvailability(); }
   $("backBtn").onclick = backToPick;
 
   $("source").onchange = () => $("sourceOther").classList.toggle("hidden", $("source").value !== "その他");
-  document.querySelectorAll("input[name=first]").forEach((r) => r.onchange = () =>
-    $("fPhoto").classList.toggle("hidden", radio("first") !== "はい"));
   const radio = (name) => { const r = document.querySelector(`input[name=${name}]:checked`); return r ? r.value : ""; };
+  // 2回目以降（「いいえ」）は お名前・電話・ご注意 だけ必須。空欄は「－」で送る（裏側は空でないかだけを見るので、店主の側は直さずに済む。2026-12-13）
+  const repeat = () => radio("first") === "いいえ";
+  function syncFirst() {
+    $("fPhoto").classList.toggle("hidden", radio("first") !== "はい");
+    $("form").classList.toggle("repeat", repeat());
+  }
+  document.querySelectorAll("input[name=first]").forEach((r) => r.onchange = syncFirst);
+  const orDash = (s) => s || (repeat() ? "－" : "");
 
   function check() {
     document.querySelectorAll(".field.bad").forEach((f) => { f.classList.remove("bad"); const e = f.querySelector(".err"); if (e) e.remove(); });
@@ -213,13 +257,15 @@
     const need = (fid, ok, msg) => { if (!ok) { bad.push(fid); const f = $(fid); f.classList.add("bad"); f.insertAdjacentHTML("beforeend", `<div class="err">${msg}</div>`); } };
     if (state.wishMode) need("fWish", $("wish").value.trim(), "ご希望の日にち・時間をご記入ください");
     need("fName", $("name").value.trim(), "お名前をご記入ください");
-    need("fKana", $("kana").value.trim(), "ふりがなをご記入ください");
+    need("fFirst", radio("first"), "選んでください");
     const tel = $("tel").value.replace(/[^\d]/g, "");
     need("fTel", tel.length >= 10 && tel.length <= 11, "電話番号をご確認ください（10〜11桁）");
-    if (!state.line) need("fLine", $("lineName").value.trim(), "LINEのお名前をご記入ください");
-    need("fSource", $("source").value, "選んでください");
-    need("fArea", $("area").value.trim(), "お住まいをご記入ください");
-    need("fFirst", radio("first"), "選んでください");
+    if (!repeat()) {
+      need("fKana", $("kana").value.trim(), "ふりがなをご記入ください");
+      if (!state.line) need("fLine", $("lineName").value.trim(), "LINEのお名前をご記入ください");
+      need("fSource", $("source").value, "選んでください");
+      need("fArea", $("area").value.trim(), "お住まいをご記入ください");
+    }
     if (radio("first") === "はい") need("fPhoto", radio("photo"), "選んでください");
     need("fAgree", $("agree").checked, "ご注意をご確認のうえ、チェックを入れてください");
     if (bad.length) $(bad[0]).scrollIntoView({ behavior: "smooth", block: "center" });
@@ -234,16 +280,17 @@
       minutes: state.minutes,
       start: state.pick ? state.pick.start : null,
       wishDate: state.wishMode ? $("wish").value.trim() : "",
-      name: $("name").value.trim(), kana: $("kana").value.trim(), tel: $("tel").value.trim(),
+      name: $("name").value.trim(), kana: orDash($("kana").value.trim()), tel: $("tel").value.trim(),
       lineName: state.line ? state.line.displayName : $("lineName").value.trim(),
       lineUserId: state.line ? state.line.userId : "",
-      source: src, area: $("area").value.trim(), concern: $("concern").value.trim(),
+      source: orDash(src), area: orDash($("area").value.trim()), concern: $("concern").value.trim(),
       first: radio("first") === "はい", photo: radio("first") === "はい" ? radio("photo") : "",
     };
     const btn = $("submitBtn");
     btn.disabled = true; $("submitTx").textContent = "送信しています…";
     try {
       const res = await LM.api("request", payload);
+      saveGuest();
       $("doneSummary").innerHTML = doneHtml(payload.wishDate);
       showSend(res.id, payload);
       showPage(2);
