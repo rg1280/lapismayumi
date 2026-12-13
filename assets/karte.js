@@ -187,10 +187,13 @@
       A.openSheet(`<h3>${A.esc(c.name)} 様のカルテ</h3>
         ${list.length ? history(list, true) : cand.length ? "" : `<div class="empty">まだカルテがありません</div>`}
         <div class="kt-cand" id="ktCand">${candHtml(cand)}</div>
+        ${A.copyReserveLink ? `<button class="btn btn-ghost" id="ktLink" type="button">この方専用の予約リンクをコピー</button>` : ""}
         <button class="btn btn-ghost" id="ktClose" type="button">閉じる</button>
         <p class="note">同じお名前で、電話番号が違わない方の記録を出しています。お名前の一部が同じ方は「もしかして」に出ます。</p>`);
       $("ktCand").onclick = (e) => { const b = e.target.closest(".kt-who"); if (b) openCustomer(cand[Number(b.dataset.i)]); };
       $("ktClose").onclick = A.closeSheet;
+      // 電話が分からないときは、カルテに残っている電話を使う
+      if ($("ktLink")) $("ktLink").onclick = () => A.copyReserveLink({ name: c.name, tel: c.tel || (list.find((k) => k.tel) || {}).tel || "" });
     } catch (err) { A.toast(err.message); }
   }
   function openOne(k) {

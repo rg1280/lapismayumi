@@ -205,7 +205,32 @@
   // 残すのはこの端末の中だけ（どこにも送らない）。撮影協力・気になる箇所・ご注意の確認は毎回入れてもらう
   const SAVE_KEY = "lm_guest_v1";
   const SAVE_IDS = ["name", "kana", "tel", "lineName", "source", "sourceOther", "area"];
-  function loadSaved() { try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return v && v.name ? v : null; } catch (e) { return null; } }
+  let linkGuest = null; // 店主が送った専用リンクの中身（端末に残せないときはこちらを使う）
+  function loadSaved() {
+    try { const v = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (v && v.name) return v; } catch (e) { /* 読めない端末 */ }
+    return linkGuest;
+  }
+  // 店主が管理画面からコピーした「その方専用の予約リンク」（…/reserve.html#c=…）。
+  // # より後ろはサーバーへ送られない。読んだら端末に残し、アドレス欄からは消す（2026-12-13 提案42）
+  (function readLink() {
+    const m = location.hash.match(/^#c=([A-Za-z0-9_-]+)/);
+    if (!m) return;
+    try {
+      const b = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      const o = JSON.parse(decodeURIComponent(escape(atob(b))));
+      if (o && o.n) {
+        let old = null;
+        try { old = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { /* 読めない端末 */ }
+        const v = old && old.name === o.n ? old : {}; // 別の方の記録が残っていたら入れ替える
+        v.name = String(o.n).slice(0, 60);
+        if (o.k) v.kana = String(o.k).slice(0, 60);
+        if (o.t) v.tel = String(o.t).slice(0, 20);
+        linkGuest = v;
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(v)); } catch (e) { /* 残せなくても今回は入る */ }
+      }
+    } catch (e) { /* 壊れたリンクは読まずに普通の画面にする */ }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* 消せなくても動く */ }
+  })();
   let filled = false;
   function fillSaved() {
     if (filled) return;
@@ -217,6 +242,7 @@
     const no = document.querySelector("input[name=first][value=いいえ]");
     if (!radio("first")) no.checked = true;
     syncFirst();
+    if (linkGuest) $("memoTx").textContent = `いつもありがとうございます。${v.tel ? "お名前と電話番号" : "お名前"}を入れてあります。`;
     $("memo").classList.remove("hidden");
   }
   function saveGuest() {

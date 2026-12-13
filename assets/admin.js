@@ -13,7 +13,7 @@
   let hasBook = false, hasKarte = false;
 
   // 店主の端末で新しい版が動いているかを確かめるための表示（直したら上げる）
-  if ($("ver")) $("ver").textContent = "画面の版：12/10-1";
+  if ($("ver")) $("ver").textContent = "画面の版：12/13-1";
   if (LM.isDemo) { $("demoBar").classList.remove("hidden"); $("resetDemo").classList.remove("hidden"); }
 
   // ---------- 共通 ----------
@@ -266,6 +266,7 @@
     openSheet(`<h3>予約の変更</h3>
       ${saleId || canDone ? `<button class="btn btn-main" id="eDone" type="button">${saleId ? (hasKarte ? "売上・カルテを見る・直す" : "売上を見る・直す") : hasKarte ? "施術完了（売上とカルテ）" : "施術完了（売上を記録）"}</button>` : ""}
       ${hasKarte && r.name ? `<button class="btn btn-ghost" id="eKarte" type="button">この方のこれまでのカルテ</button>` : ""}
+      ${r.name ? `<button class="btn btn-ghost" id="eLink" type="button">この方専用の予約リンクをコピー</button>` : ""}
       ${resFormHtml(r, "e")}
       <button class="btn btn-main" id="eSave" type="button">保存する</button>
       ${r.status !== "キャンセル" ? `<button class="btn btn-ghost" id="eCancel" type="button">キャンセルにする</button>` : ""}
@@ -276,6 +277,7 @@
     $("eClose").onclick = closeSheet;
     if ($("eDone")) $("eDone").onclick = () => LM.keiri.fromReservation(r, saleId);
     if ($("eKarte")) $("eKarte").onclick = () => LM.karte.openCustomer({ name: r.name, tel: r.tel, resId: r.id });
+    if ($("eLink")) $("eLink").onclick = () => copyReserveLink({ name: r.name, kana: r.kana, tel: r.tel });
   }
   function openBlock(b) {
     openSheet(`<h3>ふさいだ時間</h3>
@@ -363,9 +365,25 @@
     try { await api("settings", { settings }); await refresh(); toast("保存しました"); } catch (e) { toast(e.message); }
   };
 
+  // ---------- その方専用の予約リンク（2026-12-13 提案42） ----------
+  // お名前・ふりがな・電話を # の後ろに入れる（サーバーへは送られず、お客様の端末の中だけで読む）。暗号ではないので、その方のトークにだけ送る
+  function reserveLink(p) {
+    const o = { n: p.name || "" };
+    if (p.kana) o.k = p.kana;
+    if (p.tel) o.t = p.tel;
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return new URL("reserve.html", location.href).href.split("#")[0] + "#c=" + b;
+  }
+  async function copyReserveLink(p) {
+    if (!p || !p.name) { toast("お名前が無いので作れません"); return; }
+    const text = `次回のご予約はこちらからどうぞ。${p.tel ? "お名前と電話番号" : "お名前"}は入れてあります。\n${reserveLink(p)}`;
+    try { await navigator.clipboard.writeText(text); toast(`${p.name}様の予約リンクをコピーしました。公式LINEの${p.name}様とのトークに貼り付けて送ってください`); }
+    catch (e) { prompt("コピーできませんでした。下の文を長押ししてコピーしてください", text); }
+  }
+
   renderAddForm();
   const tools = { api, toast, openSheet, closeSheet, esc, dayKeyOf, refresh: () => refresh(), hasKarte: () => hasKarte,
-    resOf: (id) => data.reservations.find((x) => x.id === id) };
+    resOf: (id) => data.reservations.find((x) => x.id === id), copyReserveLink };
   LM.keiri.init(tools);
   LM.karte.init(tools);
   start();
